@@ -1,0 +1,70 @@
+name: Verify published macOS installer
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published WehniX release tag (e.g. v1.0.10-beta.15)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'wehnnit/WehniX-Launcher-Distribution'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download and verify the public disk image
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          name="WehniX-Launcher-${RELEASE_TAG#v}.dmg"
+          repo="wehnnit/WehniX-Launcher"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://api.github.com/repos/$repo/releases/tags/$RELEASE_TAG" -o release.json
+          digest=$(jq -er --arg tag "$RELEASE_TAG" --arg name "$name" '
+            select(.tag_name == $tag and .draft == false)
+            | [.assets[] | select(.name == $name and .state == "uploaded")]
+            | select(length == 1) | .[0].digest
+            | strings | select(test("^sha256:[a-f0-9]{64}$"))' release.json)
+          curl -fLsS --retry 3 "https://github.com/$repo/releases/download/$RELEASE_TAG/$name" -o installer.dmg
+          printf '%s  installer.dmg\n' "${digest#sha256:}" | shasum -a 256 -c -
+          hdiutil verify installer.dmg
+      - name: Install and inspect the signed bundle
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/mount"
+          mkdir "$mount" "$RUNNER_TEMP/Applications"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$RUNNER_TEMP/installer.dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$RUNNER_TEMP/Applications/WehniX Launcher.app"
+          ditto "$mount/WehniX Launcher.app" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          contents="$app/Contents"
+          version=${RELEASE_TAG#v}
+          [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$contents/Info.plist")" == "${version%%-*}" ]]
+          [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == "com.wehnit.wehnixlauncher" ]]
+          for path in "MacOS/WehniX Launcher" Helpers/SecureUpdateHelper Resources/SteamContentHelper/SteamContentHelper Resources/SteamSessionHost/wehnix-steam-session-host; do
+            [[ -x "$contents/$path" ]] || { echo "Missing executable $path"; exit 1; }
+          done
+          cd "$contents/Resources"
+          for path in PublicConfiguration.plist SteamContentHelper/SteamContentHelper.dll SteamSessionHost/runtime-manifest.json DirectStoreHelper/store-helper.pyz WindowsDependencies/provenance.json ControllerInput/obelisk-input; do
+            [[ -s "$path" ]] || { echo "Missing resource $path"; exit 1; }
+          done
+          for root in EnginePayloads LinuxEnginePayloads; do
+            for archive in "$root"/*/runtime.tar.gz; do
+              [[ -s "$archive" ]] || { echo "Missing engine archive $archive"; exit 1; }
+            done
+          done
+      - name: Observe the first-launch window on a clean runner
+        run: |
+          set -euo pipefail
+          [[ ! -e "$HOME/Library/Application Support/WehniX Launcher" ]]
+          swift tools/check-launch-window.swift "$RUNNER_TEMP/Applications/WehniX Launcher.app"
