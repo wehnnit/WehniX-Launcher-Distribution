@@ -19,6 +19,7 @@ jobs:
           persist-credentials: false
       - name: Download and verify the public disk image
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
@@ -26,7 +27,7 @@ jobs:
           name="WehniX-Launcher-${RELEASE_TAG#v}.dmg"
           repo="wehnnit/WehniX-Launcher"
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 "https://api.github.com/repos/$repo/releases/tags/$RELEASE_TAG" -o release.json
+          gh api "repos/$repo/releases/tags/$RELEASE_TAG" > release.json
           digest=$(jq -er --arg tag "$RELEASE_TAG" --arg name "$name" '
             select(.tag_name == $tag and .draft == false)
             | [.assets[] | select(.name == $name and .state == "uploaded")]
