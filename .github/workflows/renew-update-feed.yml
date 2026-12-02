@@ -1,4 +1,4 @@
-name: Renew beta update feed
+name: Renew signed update feed
 on:
   schedule:
     - cron: '17 9 * * 1'

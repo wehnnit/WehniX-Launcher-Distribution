@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renew the signed beta feed with its existing release declarations."""
+"""Renew the signed update feed with its existing release declarations."""
 import argparse
 import base64
 import datetime
@@ -110,11 +110,10 @@ def gh(arguments):
 
 
 def select_release(releases):
-    eligible = [release for release in releases if release.get('prerelease') is True
-                and release.get('draft') is False and release.get('published_at')
+    eligible = [release for release in releases if release.get('draft') is False and release.get('published_at')
                 and any(asset.get('name') == 'update-manifest.json' for asset in release.get('assets', []))]
     if not eligible:
-        raise ValueError('No published prerelease with an update manifest')
+        raise ValueError('No published release with an update manifest')
     return max(eligible, key=lambda release: (release['published_at'], release['id']))
 
 
@@ -179,7 +178,7 @@ def publish(repository, seed):
     uploaded = download(repository, manifest_asset(latest_release(repository)))
     if uploaded != renewed:
         raise ValueError('Uploaded feed did not match the renewed signed bytes')
-    print('Renewed and verified the published beta update manifest')
+    print('Renewed and verified the published update manifest')
 
 
 def main():
