@@ -1,16 +1,19 @@
-"""Exercise the published 1.1.2 helper in a disposable installation on a CI Mac."""
+"""Exercise the published predecessor updater and resource bootstrap on a disposable CI Mac."""
 import base64
 import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
+import stat
 import subprocess
 import sys
 import time
 import uuid
 
 FEED = 'https://wehnix-launcher.wehnit-studios.workers.dev/updates/beta.json'
+DISTRIBUTION = 'https://github.com/wehnnit/WehniX-Launcher-Distribution/releases/download'
 
 
 def download(url, path):
@@ -18,7 +21,7 @@ def download(url, path):
                     '--max-time', '420', '--output', str(path), url], check=True)
 
 
-def wait_result(path, states, seconds):
+def wait_result(path, states, seconds, helper=None):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if path.exists():
@@ -27,20 +30,122 @@ def wait_result(path, states, seconds):
                 return result
             if result.get('status') == 'failed':
                 raise RuntimeError(result.get('message', 'Installation failed'))
+        if helper is not None and helper.poll() is not None:
+            raise RuntimeError(f'Update helper exited before {states}: {helper.returncode}')
         time.sleep(0.25)
     raise TimeoutError(f'Waiting for {states}')
+
+
+def file_hash(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def app_info(app):
+    return plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+
+
+def catalog(app):
+    raw = (app / 'Contents/Resources/ReleaseResourceInheritance.json').read_bytes()
+    info = json.loads(raw)
+    assert info['schemaVersion'] == 1 and info['release'] == app_info(app)['CFBundleShortVersionString']
+    cache = (Path.home() / 'Library/Application Support/WehniX Launcher/Shared/ReleaseResources'
+             / hashlib.sha256(raw).hexdigest())
+    return info['files'], cache
+
+
+def launch_and_verify_cache(app):
+    entries, cache = catalog(app)
+    window_check = Path(__file__).resolve().with_name('check-launch-window.swift')
+    subprocess.run(['swift', str(window_check), str(app), str(cache)], check=True)
+    assert stat.S_ISDIR(cache.lstat().st_mode), cache
+    expected = set()
+    for item in entries:
+        rel = Path(item['path'])
+        assert not rel.is_absolute() and '..' not in rel.parts and len(rel.parts) >= 2, rel
+        assert rel not in expected, rel
+        expected.add(rel)
+        target = cache / rel
+        meta = target.lstat()
+        assert stat.S_ISREG(meta.st_mode) and stat.S_IMODE(meta.st_mode) == item['mode'], rel
+        assert meta.st_size == item['size'] and file_hash(target) == item['sha256'], rel
+    actual = set()
+    for path in cache.rglob('*'):
+        mode = path.lstat().st_mode
+        assert stat.S_ISREG(mode) or stat.S_ISDIR(mode), path
+        if stat.S_ISREG(mode):
+            actual.add(path.relative_to(cache))
+    assert expected == actual, 'Unexpected or missing cache contents'
+    print(f'Verified {len(entries)} files after launching {app_info(app)["CFBundleShortVersionString"]}.', flush=True)
+    return cache
+
+
+def verify_clean_import(app):
+    runner = Path(os.environ['RUNNER_TEMP']).resolve()
+    assert app == runner / 'Applications/WehniX Launcher.app'
+    assert app_info(app)['CFBundleShortVersionString'] == '1.1.4'
+    full = app.parent / 'WehniX Launcher 1.1.2.app'
+    assert app_info(full)['CFBundleVersion'] == '2026120401'
+    _, cache = catalog(app)
+    assert not cache.exists(), 'The first, donor-free launch unexpectedly materialized resources'
+    assert not cache.parent.exists() or not any(
+        path.is_dir() and len(path.name) == 64 for path in cache.parent.iterdir()), 'Unexpected prior cache'
+    verified = launch_and_verify_cache(app)
+    # This cache was created by this isolated CI scenario. Its absence is
+    # asserted again before launching the 1.1.4 upgrade on the same runner.
+    assert verified == cache and cache.name == file_hash(app / 'Contents/Resources/ReleaseResourceInheritance.json')
+    shutil.rmtree(cache)
+
+
+def require_cache_only_runtime(app, previous_app):
+    # The .17 archive is absent from BOTH compact apps, in both recognized layouts.
+    # The test already ejected the full installer and removed its staged copy.
+    entries, _ = catalog(app)
+    runtime, = [e for e in entries if e['path'] == 'EnginePayloads/wx-wine-11.21.17/runtime.tar.gz']
+    assert runtime['source'] == 'previous'
+    for donor in [app, previous_app]:
+        for rel in [runtime['sourcePath'], runtime['path']]:
+            assert not (donor / 'Contents/Resources' / rel).exists(), f'Full donor still reachable in {donor}'
+    assert not (Path('/Applications') / app.name).exists()
+    assert not any(Path('/Volumes').glob('WehniX Launcher*/WehniX Launcher.app'))
+    runner = Path(os.environ['RUNNER_TEMP']).resolve()
+    assert not (runner / 'old-mount' / app.name).exists()
+    assert not (runner / 'WehniX-Launcher-1.1.2.dmg').exists()
+    assert not (app.parent / 'WehniX Launcher 1.1.2.app').exists()
+    assert set(app.parent.glob('.WehniX Launcher.app.previous-*.app')) == {previous_app}
+
+
+def fetch_manifest_for_tag(version, envelope):
+    feeds = [FEED]
+    if version == '1.1.3':
+        # The live app feed normally advertises one release. Historical .3
+        # reruns can use its published envelope while it remains valid.
+        feeds.append(f'{DISTRIBUTION}/v1.1.3/update-manifest.json')
+    for url in feeds:
+        download(url, envelope)
+        payload = json.loads(base64.b64decode(json.loads(envelope.read_bytes())['payload'], validate=True))
+        matches = [r for r in payload['releases'] if r['kind'] == 'app' and r['version'] == version]
+        if matches:
+            release, = matches
+            return payload, release
+    raise RuntimeError(f'No published signed app manifest advertises version {version}')
 
 
 def apply(app, version):
     root = Path(os.environ['RUNNER_TEMP']).resolve()
     assert app == root / 'UpdateTest/WehniX Launcher.app'
-    assert plistlib.loads((app/'Contents/Info.plist').read_bytes())['CFBundleVersion'] == '2026120401'
+    predecessor = {'1.1.3': ('1.1.2', '2026120401'), '1.1.4': ('1.1.3', '2026120403')}[version]
+    before = app_info(app)
+    assert (before['CFBundleShortVersionString'], before['CFBundleVersion']) == predecessor
+    previous_cache = None
+    if version == '1.1.4':
+        _, previous_cache = catalog(app)
+        # This must already have been materialized by the actual published 1.1.3.
+        assert previous_cache.is_dir(), 'Missing compact predecessor cache'
     ticket_dir = root / str(uuid.uuid4())
     ticket_dir.mkdir(mode=0o700)
     envelope, archive, result = [ticket_dir / n for n in ('manifest.json', 'archive', 'apply-result.json')]
-    download(FEED, envelope)
-    payload = json.loads(base64.b64decode(json.loads(envelope.read_bytes())['payload'], validate=True))
-    release, = [r for r in payload['releases'] if r['kind'] == 'app' and r['version'] == version]
+    payload, release = fetch_manifest_for_tag(version, envelope)
     assert release['archiveURL'] == f'{FEED.rsplit("/", 1)[0]}/artifacts/v{version}/WehniX-Launcher-{version}.tar.gz'
     download(release['archiveURL'], archive)
     assert archive.stat().st_size == release['archiveBytes']
@@ -54,7 +159,7 @@ def apply(app, version):
         try:
             helper = subprocess.Popen([str(app/'Contents/Helpers/SecureUpdateHelper'),
                                        '--apply-after-exit', str(ticket), str(os.getpid())])
-            wait_result(result, {'ready'}, 60)
+            wait_result(result, {'ready'}, 60, helper)
             if helper.poll() is not None:
                 raise RuntimeError('Updater exited during staging')
         except BaseException as exc:
@@ -65,10 +170,27 @@ def apply(app, version):
     receipt = wait_result(result, {'installed'}, 180)
     backup = Path(receipt['previousApp'])
     assert backup.parent == app.parent and backup.name.startswith('.WehniX Launcher.app.previous-')
-    assert plistlib.loads((backup/'Contents/Info.plist').read_bytes())['CFBundleVersion'] == '2026120401'
-    assert plistlib.loads((app/'Contents/Info.plist').read_bytes())['CFBundleVersion'] == str(release['build'])
-    print(f"Installed {version} ({release['build']}) from its published feed using the 1.1.2 helper.")
+    assert app_info(backup)['CFBundleVersion'] == predecessor[1]
+    installed = app_info(app)
+    assert (installed['CFBundleShortVersionString'], installed['CFBundleVersion']) == (version, str(release['build']))
+    subprocess.run(['codesign', '--verify', '--deep', '--strict', '--all-architectures', str(app)], check=True)
+    if previous_cache is not None:
+        require_cache_only_runtime(app, backup)
+        _, new_cache = catalog(app)
+        assert new_cache != previous_cache, 'This check requires a new resource catalogue'
+        assert not new_cache.exists(), 'The target cache was already materialized before launch'
+    launch_and_verify_cache(app)
+    print(f"Installed {version} ({release['build']}) from its published feed using the {predecessor[0]} helper.")
 
 
 if __name__ == '__main__':
-    apply(Path(sys.argv[1]).resolve(), sys.argv[2])
+    if len(sys.argv) == 3 and sys.argv[1] == '--verify-clean-import-1.1.4':
+        verify_clean_import(Path(sys.argv[2]).resolve())
+    elif len(sys.argv) == 3 and sys.argv[1] == '--verify-materialized-1.1.3':
+        app = Path(sys.argv[2]).resolve()
+        assert app == Path(os.environ['RUNNER_TEMP']).resolve() / 'UpdateTest/WehniX Launcher.app'
+        assert app_info(app)['CFBundleVersion'] == '2026120403'
+        assert not catalog(app)[1].exists(), 'Runner already has a 1.1.3 resource cache'
+        launch_and_verify_cache(app)
+    else:
+        apply(Path(sys.argv[1]).resolve(), sys.argv[2])
