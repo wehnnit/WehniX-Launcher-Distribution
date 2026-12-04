@@ -33,12 +33,13 @@ func observeWindow(_ app: NSRunningApplication, bundle: URL) async throws {
     guard app.bundleURL?.standardizedFileURL == bundle.standardizedFileURL else {
         throw CheckFailure("Launch Services started a different application.")
     }
-    let deadline = Date().addingTimeInterval(90)
+    let deadline = Date().addingTimeInterval(CommandLine.arguments.count == 3 ? 180 : 90)
     var firstVisible: Date?
     while Date() < deadline {
         guard !app.isTerminated else { throw CheckFailure("The launcher exited before the startup check finished.") }
         if hasVisibleWindow(pid: app.processIdentifier) {
-            if let firstVisible, Date().timeIntervalSince(firstVisible) >= 15 {
+            if let firstVisible, Date().timeIntervalSince(firstVisible) >= 15,
+               CommandLine.arguments.count == 2 || FileManager.default.fileExists(atPath: CommandLine.arguments[2]) {
                 print("Observed the launcher window for 15 seconds on PID \(app.processIdentifier).")
                 return
             }
@@ -50,7 +51,7 @@ func observeWindow(_ app: NSRunningApplication, bundle: URL) async throws {
 }
 
 do {
-    guard CommandLine.arguments.count == 2 else { throw CheckFailure("Pass the installed app bundle path.") }
+    guard (2...3).contains(CommandLine.arguments.count) else { throw CheckFailure("Pass the installed app bundle path.") }
     let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.createsNewApplicationInstance = true

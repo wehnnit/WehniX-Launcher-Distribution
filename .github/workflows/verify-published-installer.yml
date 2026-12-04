@@ -56,20 +56,63 @@ jobs:
           version=${RELEASE_TAG#v}
           [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$contents/Info.plist")" == "${version%%-*}" ]]
           [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == "com.wehnit.wehnixlauncher" ]]
-          for path in "MacOS/WehniX Launcher" Helpers/SecureUpdateHelper Resources/SteamContentHelper/SteamContentHelper Resources/SteamSessionHost/wehnix-steam-session-host; do
-            [[ -x "$contents/$path" ]] || { echo "Missing executable $path"; exit 1; }
-          done
-          cd "$contents/Resources"
-          for path in PublicConfiguration.plist SteamContentHelper/SteamContentHelper.dll SteamSessionHost/runtime-manifest.json DirectStoreHelper/store-helper.pyz WindowsDependencies/provenance.json ControllerInput/obelisk-input; do
-            [[ -s "$path" ]] || { echo "Missing resource $path"; exit 1; }
-          done
-          for root in EnginePayloads LinuxEnginePayloads; do
-            for archive in "$root"/*/runtime.tar.gz; do
-              [[ -s "$archive" ]] || { echo "Missing engine archive $archive"; exit 1; }
+          if [[ -f "$contents/Resources/ReleaseResourceInheritance.json" ]]; then
+            test -x "$contents/MacOS/WehniX Launcher" && test -x "$contents/Helpers/SecureUpdateHelper"
+            test -s "$contents/Resources/PublicConfiguration.plist"
+            test -x "$contents/Resources/ControllerInput/obelisk-input"
+            test -s "$contents/Resources/ControllerInput/windows-x64/gameinput.dll"
+            jq -e '.schemaVersion == 1 and (.files | length > 0) and any(.files[]; .source == "previous")' "$contents/Resources/ReleaseResourceInheritance.json" >/dev/null
+          else
+            for path in "MacOS/WehniX Launcher" Helpers/SecureUpdateHelper Resources/SteamContentHelper/SteamContentHelper Resources/SteamSessionHost/wehnix-steam-session-host; do
+              [[ -x "$contents/$path" ]] || { echo "Missing executable $path"; exit 1; }
             done
-          done
+            cd "$contents/Resources"
+            for path in PublicConfiguration.plist SteamContentHelper/SteamContentHelper.dll SteamSessionHost/runtime-manifest.json DirectStoreHelper/store-helper.pyz WindowsDependencies/provenance.json ControllerInput/obelisk-input; do
+              [[ -s "$path" ]] || { echo "Missing resource $path"; exit 1; }
+            done
+            for root in EnginePayloads LinuxEnginePayloads; do
+              for archive in "$root"/*/runtime.tar.gz; do
+                [[ -s "$archive" ]] || { echo "Missing engine archive $archive"; exit 1; }
+              done
+            done
+          fi
       - name: Observe the first-launch window on a clean runner
         run: |
           set -euo pipefail
           [[ ! -e "$HOME/Library/Application Support/WehniX Launcher" ]]
           swift tools/check-launch-window.swift "$RUNNER_TEMP/Applications/WehniX Launcher.app"
+
+      - name: Install the public app update from a complete 1.1.2 copy
+        if: inputs.tag == 'v1.1.3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download v1.1.2 --repo wehnnit/WehniX-Launcher --pattern 'WehniX-Launcher-1.1.2.dmg'
+          printf '%s  %s\n' '922c0e33fba5ee07696fb8b0defdcb18439f0773dab8a2285ce45f6a9acb5433' WehniX-Launcher-1.1.2.dmg | shasum -a 256 -c -
+          mkdir old-mount UpdateTest
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/old-mount" WehniX-Launcher-1.1.2.dmg
+          trap 'hdiutil detach "$RUNNER_TEMP/old-mount" || true' EXIT
+          app="$RUNNER_TEMP/UpdateTest/WehniX Launcher.app"
+          ditto "$RUNNER_TEMP/old-mount/WehniX Launcher.app" "$app"
+          hdiutil detach "$RUNNER_TEMP/old-mount"
+          trap - EXIT
+          python3 "$GITHUB_WORKSPACE/tools/check-app-update.py" "$app" 1.1.3
+          codesign --verify --deep --strict --all-architectures "$app"
+          manifest="$app/Contents/Resources/ReleaseResourceInheritance.json"
+          cache="$HOME/Library/Application Support/WehniX Launcher/Shared/ReleaseResources/$(shasum -a 256 "$manifest" | cut -d' ' -f1)"
+          swift "$GITHUB_WORKSPACE/tools/check-launch-window.swift" "$app" "$cache"
+          python3 - "$manifest" "$cache" <<'PYTEST'
+          import hashlib, json, os, stat, sys
+          from pathlib import Path
+          manifest, cache = map(Path, sys.argv[1:])
+          for item in json.loads(manifest.read_bytes())["files"]:
+              path = cache / item["path"]
+              meta = path.lstat()
+              assert stat.S_ISREG(meta.st_mode) and stat.S_IMODE(meta.st_mode) == item["mode"], path
+              assert meta.st_size == item["size"], path
+              with path.open("rb") as source:
+                  assert hashlib.file_digest(source, "sha256").hexdigest() == item["sha256"], path
+          print("Verified restored Windows engines and store components after normal update.")
+          PYTEST
