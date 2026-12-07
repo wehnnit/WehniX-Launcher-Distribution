@@ -48,7 +48,11 @@ def app_info(app):
 def catalog(app):
     raw = (app / 'Contents/Resources/ReleaseResourceInheritance.json').read_bytes()
     info = json.loads(raw)
-    assert info['schemaVersion'] == 1 and info['release'] == app_info(app)['CFBundleShortVersionString']
+    version = app_info(app)['CFBundleShortVersionString']
+    expected = '1.1.4' if version == '1.1.5' else version
+    assert info['schemaVersion'] == 1 and info['release'] == expected
+    if version in ('1.1.4', '1.1.5'):
+        assert hashlib.sha256(raw).hexdigest() == 'a0b049b30b0a4af060ad3fba2d7ce914735026125499ba85621b8d10e175ca6c'
     cache = (Path.home() / 'Library/Application Support/WehniX Launcher/Shared/ReleaseResources'
              / hashlib.sha256(raw).hexdigest())
     return info['files'], cache
@@ -57,7 +61,10 @@ def catalog(app):
 def launch_and_verify_cache(app):
     entries, cache = catalog(app)
     window_check = Path(__file__).resolve().with_name('check-launch-window.swift')
-    subprocess.run(['swift', str(window_check), str(app), str(cache)], check=True)
+    arguments = ['swift', str(window_check), str(app), str(cache)]
+    if app_info(app)['CFBundleShortVersionString'] == '1.1.5':
+        arguments.append('--require-cache-ready')
+    subprocess.run(arguments, check=True)
     assert stat.S_ISDIR(cache.lstat().st_mode), cache
     expected = set()
     for item in entries:
@@ -80,10 +87,10 @@ def launch_and_verify_cache(app):
     return cache
 
 
-def verify_clean_import(app):
+def verify_clean_import(app, version):
     runner = Path(os.environ['RUNNER_TEMP']).resolve()
     assert app == runner / 'Applications/WehniX Launcher.app'
-    assert app_info(app)['CFBundleShortVersionString'] == '1.1.4'
+    assert app_info(app)['CFBundleShortVersionString'] == version
     full = app.parent / 'WehniX Launcher 1.1.2.app'
     assert app_info(full)['CFBundleVersion'] == '2026120401'
     _, cache = catalog(app)
@@ -117,10 +124,8 @@ def require_cache_only_runtime(app, previous_app):
 
 def fetch_manifest_for_tag(version, envelope):
     feeds = [FEED]
-    if version == '1.1.3':
-        # The live app feed normally advertises one release. Historical .3
-        # reruns can use its published envelope while it remains valid.
-        feeds.append(f'{DISTRIBUTION}/v1.1.3/update-manifest.json')
+    # Historical checks can use the published envelope while its signature is current.
+    feeds.append(f'{DISTRIBUTION}/v{version}/update-manifest.json')
     for url in feeds:
         download(url, envelope)
         payload = json.loads(base64.b64decode(json.loads(envelope.read_bytes())['payload'], validate=True))
@@ -134,14 +139,19 @@ def fetch_manifest_for_tag(version, envelope):
 def apply(app, version):
     root = Path(os.environ['RUNNER_TEMP']).resolve()
     assert app == root / 'UpdateTest/WehniX Launcher.app'
-    predecessor = {'1.1.3': ('1.1.2', '2026120401'), '1.1.4': ('1.1.3', '2026120403')}[version]
+    predecessor = {'1.1.3': ('1.1.2', '2026120401'), '1.1.4': ('1.1.3', '2026120403'),
+                   '1.1.5': ('1.1.4', '2026120404')}[version]
     before = app_info(app)
     assert (before['CFBundleShortVersionString'], before['CFBundleVersion']) == predecessor
     previous_cache = None
-    if version == '1.1.4':
+    if version in ('1.1.4', '1.1.5'):
         _, previous_cache = catalog(app)
-        # This must already have been materialized by the actual published 1.1.3.
+        # Materialized by the actual published predecessor before its donor was removed.
         assert previous_cache.is_dir(), 'Missing compact predecessor cache'
+        if version == '1.1.5':
+            prior = previous_cache.lstat()
+            assert stat.S_ISDIR(prior.st_mode)
+            previous_identity = (prior.st_dev, prior.st_ino)
     ticket_dir = root / str(uuid.uuid4())
     ticket_dir.mkdir(mode=0o700)
     envelope, archive, result = [ticket_dir / n for n in ('manifest.json', 'archive', 'apply-result.json')]
@@ -177,20 +187,29 @@ def apply(app, version):
     if previous_cache is not None:
         require_cache_only_runtime(app, backup)
         _, new_cache = catalog(app)
-        assert new_cache != previous_cache, 'This check requires a new resource catalogue'
-        assert not new_cache.exists(), 'The target cache was already materialized before launch'
-    launch_and_verify_cache(app)
+        if version == '1.1.4':
+            assert new_cache != previous_cache and not new_cache.exists()
+        else:
+            assert new_cache == previous_cache and new_cache.is_dir()
+            current = new_cache.lstat()
+            assert (current.st_dev, current.st_ino) == previous_identity, 'Cache replaced while applying the update'
+    verified = launch_and_verify_cache(app)
+    if version == '1.1.5':
+        current = verified.lstat()
+        assert (current.st_dev, current.st_ino) == previous_identity, 'The new launcher replaced the verified predecessor cache'
+        assert {p for p in verified.parent.iterdir() if p.is_dir()} == {verified}
     print(f"Installed {version} ({release['build']}) from its published feed using the {predecessor[0]} helper.")
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == '--verify-clean-import-1.1.4':
-        verify_clean_import(Path(sys.argv[2]).resolve())
-    elif len(sys.argv) == 3 and sys.argv[1] == '--verify-materialized-1.1.3':
+    if len(sys.argv) == 3 and sys.argv[1] in ('--verify-clean-import-1.1.4', '--verify-clean-import-1.1.5'):
+        verify_clean_import(Path(sys.argv[2]).resolve(), sys.argv[1].removeprefix('--verify-clean-import-'))
+    elif len(sys.argv) == 3 and sys.argv[1] in ('--verify-materialized-1.1.3', '--verify-materialized-1.1.4'):
         app = Path(sys.argv[2]).resolve()
         assert app == Path(os.environ['RUNNER_TEMP']).resolve() / 'UpdateTest/WehniX Launcher.app'
-        assert app_info(app)['CFBundleVersion'] == '2026120403'
-        assert not catalog(app)[1].exists(), 'Runner already has a 1.1.3 resource cache'
+        version = sys.argv[1].removeprefix('--verify-materialized-')
+        assert app_info(app)['CFBundleVersion'] == {'1.1.3': '2026120403', '1.1.4': '2026120404'}[version]
+        assert not catalog(app)[1].exists(), 'Runner already has the predecessor cache'
         launch_and_verify_cache(app)
     else:
         apply(Path(sys.argv[1]).resolve(), sys.argv[2])
