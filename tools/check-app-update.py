@@ -1,5 +1,6 @@
 """Exercise the published predecessor updater and resource bootstrap on a disposable CI Mac."""
 import base64
+import ctypes
 import hashlib
 import json
 import os
@@ -53,16 +54,29 @@ def catalog(app):
     assert info['schemaVersion'] == 1 and info['release'] == expected
     if version in ('1.1.4', '1.1.5'):
         assert hashlib.sha256(raw).hexdigest() == 'a0b049b30b0a4af060ad3fba2d7ce914735026125499ba85621b8d10e175ca6c'
+    if version == '1.1.6':
+        assert hashlib.sha256(raw).hexdigest() == '87eb99dc897a96b4c1d862e38e80397138ae86705fe1313bb603c81f6ba4d3b8'
     cache = (Path.home() / 'Library/Application Support/WehniX Launcher/Shared/ReleaseResources'
              / hashlib.sha256(raw).hexdigest())
     return info['files'], cache
+
+
+def archive_clone_id(path):
+    # macOS getattrlist with ATTR_CMNEXT_CLONEID and FSOPT_ATTR_CMN_EXTENDED.
+    class AttrList(ctypes.Structure):
+        _fields_ = [('count', ctypes.c_ushort), ('reserved', ctypes.c_ushort)] + [
+            (name, ctypes.c_uint32) for name in ('common', 'volume', 'directory', 'file', 'fork')]
+    attrs = AttrList(count=5, fork=0x100)
+    result = ctypes.create_string_buffer(12)
+    assert ctypes.CDLL(None).getattrlist(os.fsencode(path), ctypes.byref(attrs), result, len(result), 0x20) == 0
+    return int.from_bytes(result.raw[4:], sys.byteorder)
 
 
 def launch_and_verify_cache(app):
     entries, cache = catalog(app)
     window_check = Path(__file__).resolve().with_name('check-launch-window.swift')
     arguments = ['swift', str(window_check), str(app), str(cache)]
-    if app_info(app)['CFBundleShortVersionString'] == '1.1.5':
+    if app_info(app)['CFBundleShortVersionString'] in ('1.1.5', '1.1.6'):
         arguments.append('--require-cache-ready')
     subprocess.run(arguments, check=True)
     assert stat.S_ISDIR(cache.lstat().st_mode), cache
@@ -140,11 +154,11 @@ def apply(app, version):
     root = Path(os.environ['RUNNER_TEMP']).resolve()
     assert app == root / 'UpdateTest/WehniX Launcher.app'
     predecessor = {'1.1.3': ('1.1.2', '2026120401'), '1.1.4': ('1.1.3', '2026120403'),
-                   '1.1.5': ('1.1.4', '2026120404')}[version]
+                   '1.1.5': ('1.1.4', '2026120404'), '1.1.6': ('1.1.5', '2026120601')}[version]
     before = app_info(app)
     assert (before['CFBundleShortVersionString'], before['CFBundleVersion']) == predecessor
     previous_cache = None
-    if version in ('1.1.4', '1.1.5'):
+    if version in ('1.1.4', '1.1.5', '1.1.6'):
         _, previous_cache = catalog(app)
         # Materialized by the actual published predecessor before its donor was removed.
         assert previous_cache.is_dir(), 'Missing compact predecessor cache'
@@ -187,7 +201,7 @@ def apply(app, version):
     if previous_cache is not None:
         require_cache_only_runtime(app, backup)
         _, new_cache = catalog(app)
-        if version == '1.1.4':
+        if version in ('1.1.4', '1.1.6'):
             assert new_cache != previous_cache and not new_cache.exists()
         else:
             assert new_cache == previous_cache and new_cache.is_dir()
@@ -198,17 +212,22 @@ def apply(app, version):
         current = verified.lstat()
         assert (current.st_dev, current.st_ino) == previous_identity, 'The new launcher replaced the verified predecessor cache'
         assert {p for p in verified.parent.iterdir() if p.is_dir()} == {verified}
+    if version == '1.1.6':
+        archive = Path('EnginePayloads/wx-wine-11.21.17/runtime.tar.gz')
+        old, new = previous_cache / archive, verified / archive
+        assert old.stat().st_ino != new.stat().st_ino
+        assert 0 < archive_clone_id(old) == archive_clone_id(new), 'Expected shared APFS archive data'
     print(f"Installed {version} ({release['build']}) from its published feed using the {predecessor[0]} helper.")
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] in ('--verify-clean-import-1.1.4', '--verify-clean-import-1.1.5'):
+    if len(sys.argv) == 3 and sys.argv[1] in ('--verify-clean-import-1.1.4', '--verify-clean-import-1.1.5', '--verify-clean-import-1.1.6'):
         verify_clean_import(Path(sys.argv[2]).resolve(), sys.argv[1].removeprefix('--verify-clean-import-'))
-    elif len(sys.argv) == 3 and sys.argv[1] in ('--verify-materialized-1.1.3', '--verify-materialized-1.1.4'):
+    elif len(sys.argv) == 3 and sys.argv[1] in ('--verify-materialized-1.1.3', '--verify-materialized-1.1.4', '--verify-materialized-1.1.5'):
         app = Path(sys.argv[2]).resolve()
         assert app == Path(os.environ['RUNNER_TEMP']).resolve() / 'UpdateTest/WehniX Launcher.app'
         version = sys.argv[1].removeprefix('--verify-materialized-')
-        assert app_info(app)['CFBundleVersion'] == {'1.1.3': '2026120403', '1.1.4': '2026120404'}[version]
+        assert app_info(app)['CFBundleVersion'] == {'1.1.3': '2026120403', '1.1.4': '2026120404', '1.1.5': '2026120601'}[version]
         assert not catalog(app)[1].exists(), 'Runner already has the predecessor cache'
         launch_and_verify_cache(app)
     else:

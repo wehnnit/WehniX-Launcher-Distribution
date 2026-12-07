@@ -83,14 +83,14 @@ jobs:
           set -euo pipefail
           [[ ! -e "$HOME/Library/Application Support/WehniX Launcher" ]]
           app="$RUNNER_TEMP/Applications/WehniX Launcher.app"
-          if [[ "$RELEASE_TAG" == v1.1.5 ]]; then
+          if [[ "$RELEASE_TAG" == v1.1.5 || "$RELEASE_TAG" == v1.1.6 ]]; then
             swift tools/check-launch-window.swift "$app" --require-clean-setup
           else
             swift tools/check-launch-window.swift "$app"
           fi
 
       - name: Stage the authenticated complete 1.1.2 predecessor
-        if: contains(fromJSON('["v1.1.3","v1.1.4","v1.1.5"]'), inputs.tag)
+        if: contains(fromJSON('["v1.1.3","v1.1.4","v1.1.5","v1.1.6"]'), inputs.tag)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -107,7 +107,7 @@ jobs:
           rm WehniX-Launcher-1.1.2.dmg
 
       - name: Verify clean installation with the authenticated 1.1.2 donor
-        if: inputs.tag == 'v1.1.4' || inputs.tag == 'v1.1.5'
+        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6"]'), inputs.tag)
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
@@ -123,7 +123,7 @@ jobs:
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.3
 
       - name: Materialize the published predecessor cache and remove the full donor
-        if: inputs.tag == 'v1.1.4' || inputs.tag == 'v1.1.5'
+        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6"]'), inputs.tag)
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
@@ -135,6 +135,9 @@ jobs:
           if [[ "$RELEASE_TAG" == v1.1.5 ]]; then
             prior=1.1.4
             sha=c08cec6c0841365bb4034aeebfb93a18ccc10f6a3c26e471056d31ef3a265847
+          elif [[ "$RELEASE_TAG" == v1.1.6 ]]; then
+            prior=1.1.5
+            sha=3048592743a409b7a29f578cd17c83a445f31ae0998f1939f82b7a23b812705f
           fi
           image="WehniX-Launcher-$prior.dmg"
           gh release download "v$prior" --repo wehnnit/WehniX-Launcher --pattern "$image"
@@ -160,3 +163,7 @@ jobs:
       - name: Verify the normal 1.1.4 to 1.1.5 update reuses the existing resource cache
         if: inputs.tag == 'v1.1.5'
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.5
+
+      - name: Verify the published 1.1.5 updater installs 1.1.6 and reuses engine archive data
+        if: inputs.tag == 'v1.1.6'
+        run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.6
