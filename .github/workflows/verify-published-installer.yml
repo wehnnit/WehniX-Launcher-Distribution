@@ -83,14 +83,14 @@ jobs:
           set -euo pipefail
           [[ ! -e "$HOME/Library/Application Support/WehniX Launcher" ]]
           app="$RUNNER_TEMP/Applications/WehniX Launcher.app"
-          if [[ "$RELEASE_TAG" == v1.1.5 || "$RELEASE_TAG" == v1.1.6 || "$RELEASE_TAG" == v1.1.7 || "$RELEASE_TAG" == v1.1.8 || "$RELEASE_TAG" == v1.1.9 || "$RELEASE_TAG" == v1.1.10 || "$RELEASE_TAG" == v1.1.11 || "$RELEASE_TAG" == v1.1.12 || "$RELEASE_TAG" == v1.1.13 || "$RELEASE_TAG" == v1.1.14 || "$RELEASE_TAG" == v1.1.15 || "$RELEASE_TAG" == v1.1.16 ]]; then
+          if [[ "$RELEASE_TAG" == v1.1.5 || "$RELEASE_TAG" == v1.1.6 || "$RELEASE_TAG" == v1.1.7 || "$RELEASE_TAG" == v1.1.8 || "$RELEASE_TAG" == v1.1.9 || "$RELEASE_TAG" == v1.1.10 || "$RELEASE_TAG" == v1.1.11 || "$RELEASE_TAG" == v1.1.12 || "$RELEASE_TAG" == v1.1.13 || "$RELEASE_TAG" == v1.1.14 || "$RELEASE_TAG" == v1.1.15 || "$RELEASE_TAG" == v1.1.16 || "$RELEASE_TAG" == v1.1.17 ]]; then
             swift tools/check-launch-window.swift "$app" --require-clean-setup
           else
             swift tools/check-launch-window.swift "$app"
           fi
 
       - name: Stage the authenticated complete 1.1.2 predecessor
-        if: contains(fromJSON('["v1.1.3","v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16"]'), inputs.tag)
+        if: contains(fromJSON('["v1.1.3","v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16","v1.1.17"]'), inputs.tag)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -107,7 +107,7 @@ jobs:
           rm WehniX-Launcher-1.1.2.dmg
 
       - name: Verify clean installation with the authenticated 1.1.2 donor
-        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16"]'), inputs.tag)
+        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16","v1.1.17"]'), inputs.tag)
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
@@ -123,7 +123,7 @@ jobs:
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.3
 
       - name: Materialize the published predecessor cache and remove the full donor
-        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16"]'), inputs.tag)
+        if: contains(fromJSON('["v1.1.4","v1.1.5","v1.1.6","v1.1.7","v1.1.8","v1.1.9","v1.1.10","v1.1.11","v1.1.12","v1.1.13","v1.1.14","v1.1.15","v1.1.16","v1.1.17"]'), inputs.tag)
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
@@ -168,6 +168,9 @@ jobs:
           elif [[ "$RELEASE_TAG" == v1.1.16 ]]; then
             prior=1.1.15
             sha=a0c0ae7b6d77f416b43651b6482c789c4c7343a6a6238dbd4ff9780e7bee8fb1
+          elif [[ "$RELEASE_TAG" == v1.1.17 ]]; then
+            prior=1.1.16
+            sha=a26f1a757754396bd913118ad98a3714196e69a956161b932b81e9ab0a0c214e
           fi
           image="WehniX-Launcher-$prior.dmg"
           gh release download "v$prior" --repo wehnnit/WehniX-Launcher --pattern "$image"
@@ -237,3 +240,7 @@ jobs:
       - name: Verify the 1.1.15 updater installs 1.1.16 with the existing resource cache
         if: inputs.tag == 'v1.1.16'
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.16
+
+      - name: Verify the 1.1.16 updater installs 1.1.17 with the existing resource cache
+        if: inputs.tag == 'v1.1.17'
+        run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.17
