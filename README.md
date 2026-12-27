@@ -8,7 +8,16 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
-## Optional MTLD3D runtime in 1.1.25
+## Mullion in 1.1.33
+
+Mullion is optional. Its independent ARM64 Wine and FEX runtime is assembled locally from [Mach9 v0.4.0](https://github.com/athei/mach9/releases/tag/v0.4.0), [Mullion v0.6-alpha](https://github.com/dttdrv/mullion/releases/tag/v0.6-alpha), the Steam bridge from [Voile v26.3.0-28](https://github.com/Zagrios/Voile/releases/tag/v26.3.0-28) and the same three Wine modules linked below. The app update contains no Mullion binaries. [Mullion source, license and build instructions](https://github.com/dttdrv/mullion/tree/f72fbd72085a84f73190893e5775865c5c7a45b6)
+
+| Item | SHA-256 |
+| --- | --- |
+| Upstream `mullion-v0.6-alpha.tar.gz` | `36b134c6db0fc0257cceb44ae3f972650a1009686e11413a3501ded4a560ced1` |
+| Installed `share/wehnix/mullion.json` inventory | `bf6b74bb289c207259fb2704258561e67ac4be39d317e867e738fee5c72ae40a` |
+
+## Wine modules and MTLD3D in 1.1.25
 
 The [module archive](https://github.com/wehnnit/WehniX-Launcher-Distribution/releases/download/v1.1.25/WehniX-MTLD3D-0.4.0-wx1.tar.gz) contains three modified Wine ntdll modules, an inventory and license notices. The [corresponding Wine source](https://github.com/wehnnit/WehniX-Launcher-Distribution/releases/download/v1.1.25/WehniX-MTLD3D-0.4.0-wx1-Wine-sources.tar.gz) includes the patch, build recipe and rebuild instructions in NOTICE.txt. The launcher downloads Mach9, MTLD3D and the Voile bridge from the upstream projects on demand.
 
