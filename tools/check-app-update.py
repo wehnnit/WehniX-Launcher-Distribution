@@ -50,12 +50,15 @@ def catalog(app):
     raw = (app / 'Contents/Resources/ReleaseResourceInheritance.json').read_bytes()
     info = json.loads(raw)
     version = app_info(app)['CFBundleShortVersionString']
-    expected = {'1.1.5': '1.1.4', '1.1.7': '1.1.6', '1.1.8': '1.1.6', '1.1.9': '1.1.6', '1.1.10': '1.1.6', '1.1.13': '1.1.12', '1.1.14': '1.1.12', '1.1.15': '1.1.12', '1.1.16': '1.1.12', '1.1.17': '1.1.12', '1.1.24': '1.1.12', '1.1.25': '1.1.12', '1.1.26': '1.1.12', '1.1.27': '1.1.12', '1.1.28': '1.1.12', '1.1.29': '1.1.12', '1.1.30': '1.1.12', '1.1.31': '1.1.12', '1.1.32': '1.1.12', '1.1.33': '1.1.12', '1.1.34': '1.1.12'}.get(version, version)
+    expected = {'1.1.5': '1.1.4', '1.1.7': '1.1.6', '1.1.8': '1.1.6', '1.1.9': '1.1.6', '1.1.10': '1.1.6', '1.1.13': '1.1.12', '1.1.14': '1.1.12', '1.1.15': '1.1.12', '1.1.16': '1.1.12', '1.1.17': '1.1.12', '1.1.24': '1.1.12', '1.1.25': '1.1.12', '1.1.26': '1.1.12', '1.1.27': '1.1.12', '1.1.28': '1.1.12', '1.1.29': '1.1.12', '1.1.30': '1.1.12', '1.1.31': '1.1.12', '1.1.32': '1.1.12', '1.1.33': '1.1.12', '1.1.34': '1.1.12', '1.1.35': '1.1.35'}.get(version, version)
     assert info['schemaVersion'] == 1 and info['release'] == expected
     if version == '1.1.33':
         assert app_info(app)['CFBundleVersion'] == '2026122802' and len(info['files']) == 357
     if version == '1.1.34':
         assert app_info(app)['CFBundleVersion'] == '2026122803' and len(info['files']) == 357
+    if version == '1.1.35':
+        assert app_info(app)['CFBundleVersion'] == '2026122804' and len(info['files']) == 358
+        assert hashlib.sha256(raw).hexdigest() == 'e573efcc60c98aa21106e7cfcbedaa290878154266b1469c9ed59364cfe062a6'
     if version in ('1.1.4', '1.1.5'):
         assert hashlib.sha256(raw).hexdigest() == 'a0b049b30b0a4af060ad3fba2d7ce914735026125499ba85621b8d10e175ca6c'
     if version in ('1.1.6', '1.1.7', '1.1.8', '1.1.9', '1.1.10'):
@@ -86,7 +89,7 @@ def launch_and_verify_cache(app):
     entries, cache = catalog(app)
     window_check = Path(__file__).resolve().with_name('check-launch-window.swift')
     arguments = ['swift', str(window_check), str(app), str(cache)]
-    if app_info(app)['CFBundleShortVersionString'] in ('1.1.5', '1.1.6', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34'):
+    if app_info(app)['CFBundleShortVersionString'] in ('1.1.5', '1.1.6', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.35'):
         arguments.append('--require-cache-ready')
     subprocess.run(arguments, check=True)
     assert stat.S_ISDIR(cache.lstat().st_mode), cache
@@ -179,15 +182,16 @@ def apply(app, version):
                    '1.1.31': ('1.1.30', '2026122701'),
                    '1.1.32': ('1.1.31', '2026122702'),
                    '1.1.33': ('1.1.32', '2026122801'),
-                   '1.1.34': ('1.1.33', '2026122802')}[version]
+                   '1.1.34': ('1.1.33', '2026122802'),
+                   '1.1.35': ('1.1.34', '2026122803')}[version]
     before = app_info(app)
     assert (before['CFBundleShortVersionString'], before['CFBundleVersion']) == predecessor
     previous_cache = None
-    if version in ('1.1.4', '1.1.5', '1.1.6', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34'):
+    if version in ('1.1.4', '1.1.5', '1.1.6', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.35'):
         _, previous_cache = catalog(app)
         # Materialized by the actual published predecessor before its donor was removed.
         assert previous_cache.is_dir(), 'Missing compact predecessor cache'
-        if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34'):
+        if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.35'):
             prior = previous_cache.lstat()
             assert stat.S_ISDIR(prior.st_mode)
             previous_identity = (prior.st_dev, prior.st_ino)
@@ -199,6 +203,8 @@ def apply(app, version):
         assert str(release['build']) == '2026122802'
     if version == '1.1.34':
         assert str(release['build']) == '2026122803'
+    if version == '1.1.35':
+        assert str(release['build']) == '2026122804'
     assert release['archiveURL'] == f'{FEED.rsplit("/", 1)[0]}/artifacts/v{version}/WehniX-Launcher-{version}.tar.gz'
     download(release['archiveURL'], archive)
     assert archive.stat().st_size == release['archiveBytes']
@@ -237,7 +243,7 @@ def apply(app, version):
             current = new_cache.lstat()
             assert (current.st_dev, current.st_ino) == previous_identity, 'Cache replaced while applying the update'
     verified = launch_and_verify_cache(app)
-    if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34'):
+    if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.35'):
         current = verified.lstat()
         assert (current.st_dev, current.st_ino) == previous_identity, 'The new launcher replaced the verified predecessor cache'
         assert {p for p in verified.parent.iterdir() if p.is_dir()} == {verified}
@@ -254,13 +260,13 @@ def apply(app, version):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] in ('--verify-clean-import-1.1.4', '--verify-clean-import-1.1.5', '--verify-clean-import-1.1.6', '--verify-clean-import-1.1.7', '--verify-clean-import-1.1.8', '--verify-clean-import-1.1.9', '--verify-clean-import-1.1.10', '--verify-clean-import-1.1.11', '--verify-clean-import-1.1.12', '--verify-clean-import-1.1.13', '--verify-clean-import-1.1.14', '--verify-clean-import-1.1.15', '--verify-clean-import-1.1.16', '--verify-clean-import-1.1.17', '--verify-clean-import-1.1.25', '--verify-clean-import-1.1.26', '--verify-clean-import-1.1.27', '--verify-clean-import-1.1.28', '--verify-clean-import-1.1.29', '--verify-clean-import-1.1.30', '--verify-clean-import-1.1.31', '--verify-clean-import-1.1.32', '--verify-clean-import-1.1.33', '--verify-clean-import-1.1.34'):
+    if len(sys.argv) == 3 and sys.argv[1] in ('--verify-clean-import-1.1.4', '--verify-clean-import-1.1.5', '--verify-clean-import-1.1.6', '--verify-clean-import-1.1.7', '--verify-clean-import-1.1.8', '--verify-clean-import-1.1.9', '--verify-clean-import-1.1.10', '--verify-clean-import-1.1.11', '--verify-clean-import-1.1.12', '--verify-clean-import-1.1.13', '--verify-clean-import-1.1.14', '--verify-clean-import-1.1.15', '--verify-clean-import-1.1.16', '--verify-clean-import-1.1.17', '--verify-clean-import-1.1.25', '--verify-clean-import-1.1.26', '--verify-clean-import-1.1.27', '--verify-clean-import-1.1.28', '--verify-clean-import-1.1.29', '--verify-clean-import-1.1.30', '--verify-clean-import-1.1.31', '--verify-clean-import-1.1.32', '--verify-clean-import-1.1.33', '--verify-clean-import-1.1.34', '--verify-clean-import-1.1.35'):
         verify_clean_import(Path(sys.argv[2]).resolve(), sys.argv[1].removeprefix('--verify-clean-import-'))
-    elif len(sys.argv) == 3 and sys.argv[1] in ('--verify-materialized-1.1.3', '--verify-materialized-1.1.4', '--verify-materialized-1.1.5', '--verify-materialized-1.1.6', '--verify-materialized-1.1.7', '--verify-materialized-1.1.8', '--verify-materialized-1.1.9', '--verify-materialized-1.1.10', '--verify-materialized-1.1.11', '--verify-materialized-1.1.12', '--verify-materialized-1.1.13', '--verify-materialized-1.1.14', '--verify-materialized-1.1.15', '--verify-materialized-1.1.16', '--verify-materialized-1.1.24', '--verify-materialized-1.1.25', '--verify-materialized-1.1.26', '--verify-materialized-1.1.27', '--verify-materialized-1.1.28', '--verify-materialized-1.1.29', '--verify-materialized-1.1.30', '--verify-materialized-1.1.31', '--verify-materialized-1.1.32', '--verify-materialized-1.1.33', '--verify-materialized-1.1.34'):
+    elif len(sys.argv) == 3 and sys.argv[1] in ('--verify-materialized-1.1.3', '--verify-materialized-1.1.4', '--verify-materialized-1.1.5', '--verify-materialized-1.1.6', '--verify-materialized-1.1.7', '--verify-materialized-1.1.8', '--verify-materialized-1.1.9', '--verify-materialized-1.1.10', '--verify-materialized-1.1.11', '--verify-materialized-1.1.12', '--verify-materialized-1.1.13', '--verify-materialized-1.1.14', '--verify-materialized-1.1.15', '--verify-materialized-1.1.16', '--verify-materialized-1.1.24', '--verify-materialized-1.1.25', '--verify-materialized-1.1.26', '--verify-materialized-1.1.27', '--verify-materialized-1.1.28', '--verify-materialized-1.1.29', '--verify-materialized-1.1.30', '--verify-materialized-1.1.31', '--verify-materialized-1.1.32', '--verify-materialized-1.1.33', '--verify-materialized-1.1.34', '--verify-materialized-1.1.35'):
         app = Path(sys.argv[2]).resolve()
         assert app == Path(os.environ['RUNNER_TEMP']).resolve() / 'UpdateTest/WehniX Launcher.app'
         version = sys.argv[1].removeprefix('--verify-materialized-')
-        assert app_info(app)['CFBundleVersion'] == {'1.1.3': '2026120403', '1.1.4': '2026120404', '1.1.5': '2026120601', '1.1.6': '2026120602', '1.1.7': '2026121201', '1.1.8': '2026121202', '1.1.9': '2026121301', '1.1.10': '2026121302', '1.1.11': '2026121303', '1.1.12': '2026121304', '1.1.13': '2026121305', '1.1.14': '2026121306', '1.1.15': '2026121307', '1.1.16': '2026121401', '1.1.24': '2026122402', '1.1.25': '2026122501', '1.1.26': '2026122502', '1.1.27': '2026122601', '1.1.28': '2026122602', '1.1.29': '2026122603', '1.1.30': '2026122701', '1.1.31': '2026122702', '1.1.32': '2026122801', '1.1.33': '2026122802', '1.1.34': '2026122803'}[version]
+        assert app_info(app)['CFBundleVersion'] == {'1.1.3': '2026120403', '1.1.4': '2026120404', '1.1.5': '2026120601', '1.1.6': '2026120602', '1.1.7': '2026121201', '1.1.8': '2026121202', '1.1.9': '2026121301', '1.1.10': '2026121302', '1.1.11': '2026121303', '1.1.12': '2026121304', '1.1.13': '2026121305', '1.1.14': '2026121306', '1.1.15': '2026121307', '1.1.16': '2026121401', '1.1.24': '2026122402', '1.1.25': '2026122501', '1.1.26': '2026122502', '1.1.27': '2026122601', '1.1.28': '2026122602', '1.1.29': '2026122603', '1.1.30': '2026122701', '1.1.31': '2026122702', '1.1.32': '2026122801', '1.1.33': '2026122802', '1.1.34': '2026122803', '1.1.35': '2026122804'}[version]
         assert not catalog(app)[1].exists(), 'Runner already has the predecessor cache'
         launch_and_verify_cache(app)
     else:
