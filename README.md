@@ -8,6 +8,10 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.34 update
+
+The 1.1.34 app update changes launcher code only. It reuses the authenticated 1.1.33 357-file resource catalogue (`434ae4278ec1f2e8123fe31998aec65c36022b1e215e028640b3eec72de9ef1c`). No engine payload, helper archive, license notice or third-party corresponding-source material changed; the Mullion and Wine module source materials below remain applicable.
+
 ## Mullion in 1.1.33
 
 Mullion is optional. Its independent ARM64 Wine and FEX runtime is assembled locally from [Mach9 v0.4.0](https://github.com/athei/mach9/releases/tag/v0.4.0), [Mullion v0.6-alpha](https://github.com/dttdrv/mullion/releases/tag/v0.6-alpha), the Steam bridge from [Voile v26.3.0-28](https://github.com/Zagrios/Voile/releases/tag/v26.3.0-28) and the same three Wine modules linked below. The app update contains no Mullion binaries. [Mullion source, license and build instructions](https://github.com/dttdrv/mullion/tree/f72fbd72085a84f73190893e5775865c5c7a45b6)
