@@ -8,6 +8,10 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.36 update
+
+The 1.1.36 app update changes launcher code only. It reuses the authenticated 1.1.35 358-file resource catalogue (`e573efcc60c98aa21106e7cfcbedaa290878154266b1469c9ed59364cfe062a6`), including the 11.21.17 `wow64cpu.dll` overlay module. No engine payload, helper archive, license notice or third-party corresponding-source material changed; the wow64cpu source archive from 1.1.35 and the controller, Mullion and MTLD3D materials below remain applicable. The published 1.1.35 installer SHA-256 is `6d57ec5b5b533108b307d5dcafbd2d382bc8b8edd3c092711d2b13a6ee760652`.
+
 ## 1.1.35 update
 
 The 1.1.35 app update changes launcher code and the 11.21.17 engine overlay. The authenticated resource catalogue now contains 358 files (`e573efcc60c98aa21106e7cfcbedaa290878154266b1469c9ed59364cfe062a6`). The same 11.21.17 engine version and build identity gain a third overlay module, `lib/wine/x86_64-windows/wow64cpu.dll`, with the Rosetta 2 32-to-64-bit transition workaround; the base 11.21.16 archive and the controller libraries are unchanged. Corresponding source for the patched module is published alongside the public 1.1.35 installer as `wx-wine-11.21.17-wow64cpu-sources.tar.gz` (SHA-256 `feabeb208c9c7974d72c3a6b6d41e695efe161ad02d80a2430b5ee8ef9374a8a`). The controller source archive from 1.1.4, the Mullion materials and the MTLD3D module sources below remain applicable.
