@@ -8,6 +8,12 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.37 update
+
+Build `2026123001` uses a new 358-file catalogue (`b5d48742f21265bff5c76a0bc6ebe5a3d22ee472edc70d66218016e053ff3cc4`). The app supplies a new Steam content helper, direct-store helper and direct-store runtime manifest. The other 355 entries match 1.1.36. The update check starts with the 1.1.36 installer (SHA-256 `a677b1429494490f053cdff4cf0f8d32c73c2401b1945791cb0667a966bdfd2e`) and verifies the new cache after the full installer is removed.
+
+The matching helper sources are `SteamContentHelper.Source.tar.gz` and `DirectStoreHelper.Source.zip`. Vulkan (FEX) is an opt-in beta assembled on the Mac from Mach9 v0.4.0, the Voile v26.3.0-28 bridge and MetalVulkan v14.0. The updater contains the notices; it does not contain those runtime archives.
+
 ## 1.1.36 update
 
 The 1.1.36 app update changes launcher code only. It reuses the authenticated 1.1.35 358-file resource catalogue (`e573efcc60c98aa21106e7cfcbedaa290878154266b1469c9ed59364cfe062a6`), including the 11.21.17 `wow64cpu.dll` overlay module. No engine payload, helper archive, license notice or third-party corresponding-source material changed; the wow64cpu source archive from 1.1.35 and the controller, Mullion and MTLD3D materials below remain applicable. The published 1.1.35 installer SHA-256 is `6d57ec5b5b533108b307d5dcafbd2d382bc8b8edd3c092711d2b13a6ee760652`.
