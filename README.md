@@ -8,6 +8,12 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.39 update
+
+Build `2026123102` changes launcher code only. Diagnostic logging now requires current Discord sharing consent and shares the sanitized 256 KB launch log (up to 320 KB upload) with the structured report; local-only logging is removed and older disclosure-revision consent fails closed. It reuses the authenticated 1.1.38 358-file resource catalogue (SHA-256 `f45587555c38ecf7e3161ef67ffcf86736bdc96cf548d2213386cbe02002d4b8`). The upgrade check starts with the 1.1.38 installer (SHA-256 `4aa43a90d610fc5794ed14b12f3b72fe109a9e45316530c280b521b19f47af20`) and reuses the existing resource cache.
+
+The helper source companions are `SteamContentHelper.Source.tar.gz` and `DirectStoreHelper.Source.zip`.
+
 ## 1.1.38 update
 
 Build `2026123101` adds opt-in Discord Wine diagnostics with explicit per-account consent and local-only logging. It also adds removal after license loss for Steam, Epic and GOG, recovery of interrupted removals and Steam depot 228986 support. Only `SteamContentHelper/SteamContentHelper.dll` changes in the 358-file catalogue (SHA-256 `f45587555c38ecf7e3161ef67ffcf86736bdc96cf548d2213386cbe02002d4b8`). The upgrade check starts with the 1.1.37 installer (SHA-256 `ff05dc973039a660b0749f9aae7b54b106a929468e2e892a18c9234eef2fa8bb`) and verifies the replacement and all 357 unchanged entries after removing the full donor.
