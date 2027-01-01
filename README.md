@@ -8,6 +8,10 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.41 update
+
+Build `2027010201` changes launcher code and re-signs the two SteamSessionHost binaries in the authenticated 358-file resource catalogue. Steam, Epic and GOG account rows now use provider marks. Refresh and partial or metadata-incomplete messages identify the provider, and duplicate game-ID records retain the latest returned provider record. The catalogue digest is `58358aafd4efcbae6bbee0a68254b290cd3501f8816cb5ed63794ab140c7ba4d`.
+
 ## 1.1.40 update
 
 Build `2027010101` includes Zstandard 1.5.7 for engine downloads. WehniX now unpacks Zstandard archives itself. This fixes Vulkan (FEX) installation and repair when the launcher is opened from Finder and cannot find an external `zstd` command. No Homebrew installation is required. The upgrade check starts with the 1.1.39 installer (SHA-256 `cd349307fa70220fd2bcc6ceceeed62c18b6c4695f9f3c215d0968d808bfdcf7`) and verifies reuse of the authenticated 358-file 1.1.38 resource catalogue (SHA-256 `f45587555c38ecf7e3161ef67ffcf86736bdc96cf548d2213386cbe02002d4b8`). The Steam and direct-store helper sources are unchanged.
