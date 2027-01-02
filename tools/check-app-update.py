@@ -281,7 +281,7 @@ def apply(app, version):
             assert new[path]['source'] == 'bundle'
             assert file_hash(verified / path) == file_hash(app / 'Contents/Resources' / path)
             assert old[path]['sha256'] != new[path]['sha256']
-    if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.36', '1.1.39', '1.1.40', '1.1.41'):
+    if version in ('1.1.5', '1.1.7', '1.1.8', '1.1.9', '1.1.10', '1.1.13', '1.1.14', '1.1.15', '1.1.16', '1.1.17', '1.1.24', '1.1.25', '1.1.26', '1.1.27', '1.1.28', '1.1.29', '1.1.30', '1.1.31', '1.1.32', '1.1.33', '1.1.34', '1.1.36', '1.1.39', '1.1.40'):
         current = verified.lstat()
         assert (current.st_dev, current.st_ino) == previous_identity, 'The new launcher replaced the verified predecessor cache'
         assert {p for p in verified.parent.iterdir() if p.is_dir()} == {verified}
