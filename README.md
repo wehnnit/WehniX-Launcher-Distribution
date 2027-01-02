@@ -8,6 +8,10 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.43 update
+
+Build `2027010203` changes launcher code only and reuses the authenticated 358-file resource catalogue (SHA-256 `d6a5bcad143448bdb14da3a701bf74a6afe7ec61668f8eba514122c70800d948`). It restores Wine and Linux diagnostic delivery with explicit attachment confirmation, adds diagnostic status and synthetic test reports, fixes Linux Stop/cleanup reporting and redaction, covers Linux diagnostic logging in Console Mode, fixes Steam Stop and uninstall state after ownership refresh, and removes duplicate offline setup sign-in buttons. The upgrade check starts with the 1.1.42 installer (SHA-256 `4d963aa5ca8c7fa49c5a8a18fd4f958a19cc9173c1ff9422004ede4fd1c45585`) and reuses the existing resource cache because the catalogue digest did not change. The helper source archives are unchanged.
+
 ## 1.1.42 update
 
 Build `2027010202` changes launcher code and updates `Assets.car` with bundled Epic Games and GOG vector provider marks in the authenticated 358-file resource catalogue (SHA-256 `d6a5bcad143448bdb14da3a701bf74a6afe7ec61668f8eba514122c70800d948`). Google and GitHub sign-in opens without public preflight requests, Wine and Linux diagnostics require disclosure revision 3 and support Linux reports, and direct-store sign-in cancellation restores prior accounts. The upgrade check starts with the 1.1.41 installer (SHA-256 `2cd402bc66348677e6279b7b22282b0beb6f1b7b910f33a741dc2d223383ae3e`) and verifies a freshly materialized resource cache because the catalogue digest changed. The helper source archives `SteamContentHelper.Source.tar.gz` and `DirectStoreHelper.Source.zip` are unchanged.
