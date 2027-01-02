@@ -8,6 +8,10 @@ Release assets include the signed update feed, updater archive, third-party sour
 
 The renewal workflow verifies the existing feed against the pinned publisher key and preserves its release declarations. It requires the `WEHNIX_UPDATE_PRIVATE_KEY_B64` secret. Scheduled renewal remains inactive until the repository variable `WEHNIX_UPDATE_RENEWAL_ENABLED` is set to `true` after feed routing is ready.
 
+## 1.1.42 update
+
+Build `2027010202` changes launcher code and updates `Assets.car` with bundled Epic Games and GOG vector provider marks in the authenticated 358-file resource catalogue (SHA-256 `d6a5bcad143448bdb14da3a701bf74a6afe7ec61668f8eba514122c70800d948`). Google and GitHub sign-in opens without public preflight requests, Wine and Linux diagnostics require disclosure revision 3 and support Linux reports, and direct-store sign-in cancellation restores prior accounts. The upgrade check starts with the 1.1.41 installer (SHA-256 `2cd402bc66348677e6279b7b22282b0beb6f1b7b910f33a741dc2d223383ae3e`) and verifies a freshly materialized resource cache because the catalogue digest changed. The helper source archives `SteamContentHelper.Source.tar.gz` and `DirectStoreHelper.Source.zip` are unchanged.
+
 ## 1.1.41 update
 
 Build `2027010201` changes launcher code and re-signs the two SteamSessionHost binaries in the authenticated 358-file resource catalogue. Steam, Epic and GOG account rows now use provider marks. Refresh and partial or metadata-incomplete messages identify the provider, and duplicate game-ID records retain the latest returned provider record. The catalogue digest is `58358aafd4efcbae6bbee0a68254b290cd3501f8816cb5ed63794ab140c7ba4d`.
