@@ -261,7 +261,7 @@ def apply(app, version):
     if previous_cache is not None:
         require_cache_only_runtime(app, backup)
         _, new_cache = catalog(app)
-        if version in ('1.1.4', '1.1.6', '1.1.11', '1.1.12', '1.1.35', '1.1.37', '1.1.38'):
+        if version in ('1.1.4', '1.1.6', '1.1.11', '1.1.12', '1.1.35', '1.1.37', '1.1.38', '1.1.41'):
             assert new_cache != previous_cache and not new_cache.exists()
         else:
             assert new_cache == previous_cache and new_cache.is_dir()

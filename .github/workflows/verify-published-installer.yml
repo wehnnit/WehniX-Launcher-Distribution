@@ -351,6 +351,6 @@ jobs:
         if: inputs.tag == 'v1.1.40'
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.40
 
-      - name: Verify the normal 1.1.40 updater installs 1.1.41 with the same resource catalogue
+      - name: Verify the normal 1.1.40 updater installs 1.1.41 with the updated resource catalogue
         if: inputs.tag == 'v1.1.41'
         run: python3 tools/check-app-update.py "$RUNNER_TEMP/UpdateTest/WehniX Launcher.app" 1.1.41
